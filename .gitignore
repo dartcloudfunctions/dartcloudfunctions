@@ -1,0 +1,20 @@
+# Global Repo Rules
+
+# Env
+**/*.env
+
+# Ignore all IDE settings
+**/.idea/
+**/.vscode/
+
+# Ignore Dart clocal build tools
+**/.dart_tool/
+**/pubspec.lock
+**/tmp/pana_*  
+
+# Ignore generated Nuxt build output
+**/nuxt-build/
+
+# Local SQL/proxy helpers
+psql.bat
+psql.cmd

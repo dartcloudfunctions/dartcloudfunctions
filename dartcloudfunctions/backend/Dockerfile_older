@@ -1,0 +1,52 @@
+# 1) Build stage: fetch deps and prepare code
+FROM dart:stable AS build
+
+
+# Install CA certs only if not already present.
+# If your app calls any external HTTPS APIs (e.g. Pub/Sub, other HTTP services)
+# The cluster’s ingress (or GCP Load Balancer) handles incoming SSL connections
+
+RUN if [ ! -f /etc/ssl/certs/ca-certificates.crt ]; then \
+  apt-get update && \
+  apt-get install -y --no-install-recommends ca-certificates && \
+  rm -rf /var/lib/apt/lists/*; \
+  fi
+
+WORKDIR /app
+COPY pubspec.* ./
+COPY api/      ./api/
+COPY core/     ./core/
+COPY infrastructure/ ./infrastructure/
+COPY functions/ ./functions/
+
+# Install OnePub and fetch all deps
+RUN dart pub global activate onepub
+
+# Bring the token into the image
+ARG ONEPUB_TOKEN
+ENV ONEPUB_TOKEN=${ONEPUB_TOKEN}
+
+# Import the token into OnePub’s config, then fetch dependencies
+RUN onepub import \
+  && dart pub get
+
+# Re-copy everything and lock deps for offline
+COPY . .
+RUN dart pub get --offline
+
+# Bin path is different so we need to create a bin folder
+RUN mkdir -p bin
+RUN find . -name "*.dart" -exec grep -H "mirrors" {} \; || echo "No mirrors found in project files"
+RUN grep -r "dart:mirrors" /root/.pub-cache/hosted/pub.dartlang.org || echo "No mirrors found"
+RUN dart compile exe api/bin/server.dart -o bin/server
+
+# Build minimal serving image from AOT-compiled `/server` and required system
+# libraries and configuration files stored in `/runtime/` from the build stage.
+FROM scratch
+COPY --from=build /runtime/ /
+COPY --from=build /app/bin/server /app/bin/
+
+# Start server.
+EXPOSE 8080
+CMD ["/app/bin/server"]
+

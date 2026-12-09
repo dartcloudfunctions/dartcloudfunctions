@@ -1,0 +1,25 @@
+name: dartcloudfunctions_infra
+description: Adapters and integrations for backend
+version: 0.0.1
+publish_to: none
+environment:
+  sdk: ^3.12.2
+
+resolution: workspace
+
+dependencies:
+  #cloud_firestore: ^5.0.0   ##Replace since we use cloud SQL only
+  #stripe_sdk: any
+  
+  postgres: ^3.5.4
+  jwt_generator: ^0.0.9
+  dart_stripe_module:
+    hosted:
+      name: dart_stripe_module
+      url: https://onepub.dev/api/anfaavuhno
+    version: ^0.0.12
+  dartcloudfunctions_api:
+    path: ../api
+  dartcloudfunctions_core:
+    path: ../core
+

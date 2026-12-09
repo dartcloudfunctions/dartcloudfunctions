@@ -1,0 +1,23 @@
+{
+  "extends": "./nuxt-build/tsconfig.app.json",
+  "compilerOptions": {
+    
+    "module": "Node16",
+    "target": "ESNext",
+    "baseUrl": ".",
+    "paths": {
+      "~/*": ["./*"],
+      "@/*": ["./*"]
+    },
+    "types": ["@types/node"],
+    "strict": true,
+    "moduleResolution": "node16",
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true
+  },
+  "exclude": [
+    "node_modules",
+    "nuxt-build",
+    "dist"
+  ]
+}

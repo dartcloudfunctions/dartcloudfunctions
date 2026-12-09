@@ -1,0 +1,45 @@
+= Aortem suite features and Standard limits
+// Generated from platform-billing/billing/aortem-suite-capabilities.json, revision 2026-09-28.
+// RELEASE GATE: do not publish before runtime enforcement and actual customer first-use acceptance.
+
+Standard is the permanent $0 organization plan. It includes one application
+with development and production, no payment card and no manual sales approval.
+Allowances are shared across both environments, all products and all users.
+
+[cols="1,2,2",options="header"]
+|===
+|Product |Included workflow |Standard allowance
+|IntelliToggle |Create and manage feature flags; control releases for your application. |10 flags; 5,000 hosted evaluations per month.
+|DartStream |Use the hosted backend API for your application. |1,000 hosted API requests per month.
+|DartCloudFunctions |Manage functions and deploy through your own connected cloud account. |100 management operations per month. Builds and execution are billed by your cloud provider.
+|DartCodeAI |Import one repository snapshot to read code and edit documentation manually. |One repository. Hosted paid AI is not included.
+|TechniDox |Use manual documentation tools in the same DartCodeAI workspace. |Shares DartCodeAI's repository and the suite storage allowance. No separate signup or subscription.
+|===
+
+== Shared limits
+
+* 25 MiB stored content across the suite.
+* 128 MiB outbound data per month across the suite.
+* One background task at a time across the organization.
+* Monthly counters reset on the first day of each UTC calendar month.
+
+A MiB is 1,048,576 bytes. Hosted paid AI is not included. Customer-cloud builds
+and execution are charged by the customer's provider, separately from Aortem.
+Hosted usage is subject to available shared free capacity. Reaching a limit
+pauses the affected operation with a clear explanation and does not create
+automatic overage charges. Existing accounts and stored content are preserved.
+
+== Enhanced and Enterprise
+
+Enhanced is $99 per organization per month for three applications and bounded
+code, QA and documentation intelligence. Paid workload allowances are confirmed
+before activation. Enterprise capacity and service terms are agreed individually.
+There is no per-product or per-seat subscription charge. Existing standalone
+contracts keep their agreed terms until a migration is agreed.
+
+== Where to work and get help
+
+Start at https://console.aortem.io[the suite console] and open the relevant
+product workspace. TechniDox is inside DartCodeAI and has no separate signup.
+https://app.aortem.io/support[The Aortem support portal] provides product and
+account help. See https://www.aortem.io/pricing[the shared pricing page].

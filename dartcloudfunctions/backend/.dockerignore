@@ -1,0 +1,15 @@
+.git
+.dart_tool
+**/.dart_tool
+.env
+.env.*
+**/.env
+**/.env.*
+.onepub
+**/.onepub
+pub-tokens.json
+**/pub-tokens.json
+onepub.token.yaml
+**/onepub.token.yaml
+*.pem
+*.key

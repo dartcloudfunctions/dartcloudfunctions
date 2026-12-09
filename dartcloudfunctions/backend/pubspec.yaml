@@ -1,0 +1,19 @@
+name: dartcloudfunctions
+description: The pubspec of the dartcloudfunctions SAAS App with metadata.
+version: 0.0.3
+repository: https://github.com/aortem
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+workspace:
+  - api
+  - core
+  - functions/aws
+  - functions/azure
+  - functions/gcp
+  - infrastructure
+
+
+
+  

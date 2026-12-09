@@ -1,0 +1,23 @@
+* xref:index.adoc[Home]
+
+* Overview
+** xref:introduction.adoc[Platform Overview]
+** xref:getting-started.adoc[Getting Started]
+** xref:core-concepts.adoc[Core Concepts]
+
+* Operations
+** xref:runtime-policy.adoc[Runtime Policy]
+** xref:deployments.adoc[Deployments]
+** xref:cloud-integrations.adoc[Cloud Integrations]
+
+* Cloud Integrations
+** xref:aws-customer-oidc.adoc[AWS Customer OIDC]
+** xref:gcp-customer-workload-identity.adoc[GCP Customer Workload Identity]
+
+* Reference
+** xref:api-reference.adoc[API Reference]
+** xref:best-practices.adoc[Best Practices]
+** xref:faqs.adoc[FAQs]
+** xref:releases.adoc[Releases]
+
+* xref:suite-limits.adoc[Suite features and Standard limits]

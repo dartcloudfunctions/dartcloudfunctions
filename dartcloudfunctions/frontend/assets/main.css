@@ -1,0 +1,9 @@
+/* Tailwind base, components, utilities */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Your custom global styles can go here */
+body {
+  background-color: #f8f8f8;
+}

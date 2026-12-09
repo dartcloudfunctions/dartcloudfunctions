@@ -1,0 +1,20 @@
+antora:
+  extensions:
+    - ./linked-worktree-as-content-source.js
+
+site:
+  title: Dart Cloud Functions Docs
+  start_page: dartcloudfunctions::index.adoc
+  url: https://docs.dartcloudfunctions.com/
+
+content:
+  sources:
+    - url: ../..
+      branches: HEAD
+      worktrees: true
+      start_path: dartcloudfunctions/docs/components/dartcloudfunctions
+
+ui:
+  bundle:
+    url: ./ui/antora-ui-custom/ui-bundle
+    snapshot: true

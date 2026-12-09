@@ -1,0 +1,152 @@
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  pre_build:
+    commands:
+      - |
+        set -euo pipefail
+
+        : "${S3_BUCKET:?S3_BUCKET is required}"
+        : "${S3_KEY:?S3_KEY is required}"
+        : "${FUNCTION_NAME:?FUNCTION_NAME is required}"
+        : "${AWS_REGION:?AWS_REGION is required}"
+        : "${ECR_REPOSITORY_URI:?ECR_REPOSITORY_URI is required}"
+        : "${LAMBDA_EXECUTION_ROLE_ARN:?LAMBDA_EXECUTION_ROLE_ARN is required}"
+
+        ECR_REGISTRY="${ECR_REPOSITORY_URI%%/*}"
+        RAW_IMAGE_TAG="${IMAGE_TAG:-${CODEBUILD_BUILD_NUMBER:-0}-$(date -u +%Y%m%d%H%M%S)}"
+        IMAGE_TAG="$(printf '%s' "$RAW_IMAGE_TAG" | tr -c 'A-Za-z0-9_.-' '-' | cut -c1-128)"
+        IMAGE_URI="$ECR_REPOSITORY_URI:$IMAGE_TAG"
+
+        {
+          echo "export IMAGE_URI='$IMAGE_URI'"
+          echo "export ECR_REGISTRY='$ECR_REGISTRY'"
+        } > /tmp/dcf-codebuild-env
+
+        aws ecr get-login-password --region "$AWS_REGION" |
+          docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+  build:
+    commands:
+      - |
+        set -euo pipefail
+        source /tmp/dcf-codebuild-env
+
+        ARTIFACT_ZIP="/tmp/dcf-artifact.zip"
+        WORKDIR="/tmp/dcf-src"
+        rm -rf "$WORKDIR"
+        mkdir -p "$WORKDIR"
+
+        aws s3 cp "s3://$S3_BUCKET/$S3_KEY" "$ARTIFACT_ZIP" --region "$AWS_REGION"
+        unzip -q "$ARTIFACT_ZIP" -d "$WORKDIR"
+
+        ROOT_ITEMS="$(find "$WORKDIR" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
+        if [ "$ROOT_ITEMS" = "1" ]; then
+          SINGLE_ITEM="$(find "$WORKDIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [ -n "$SINGLE_ITEM" ]; then
+            WORKDIR="$SINGLE_ITEM"
+          fi
+        fi
+
+        test -f "$WORKDIR/Dockerfile"
+        test -f "$WORKDIR/pubspec.yaml"
+        find "$WORKDIR" -type f -name "*.dart" | grep -q .
+
+        cp "$WORKDIR/Dockerfile" "$WORKDIR/Dockerfile.lambda"
+        if ! grep -q 'aws-lambda-adapter' "$WORKDIR/Dockerfile.lambda"; then
+          {
+            echo ''
+            echo 'COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter'
+            echo 'ENV PORT=8080'
+          } >> "$WORKDIR/Dockerfile.lambda"
+        fi
+
+        docker build --platform linux/amd64 \
+          -f "$WORKDIR/Dockerfile.lambda" \
+          -t "$IMAGE_URI" \
+          "$WORKDIR"
+        docker push "$IMAGE_URI"
+        touch /tmp/dcf-image-pushed
+
+  post_build:
+    commands:
+      - |
+        set -euo pipefail
+        source /tmp/dcf-codebuild-env
+
+        if [ ! -f /tmp/dcf-image-pushed ]; then
+          echo "Skipping Lambda deployment because the image build/push did not complete."
+          exit 1
+        fi
+
+        LAMBDA_TIMEOUT_SECONDS="${LAMBDA_TIMEOUT_SECONDS:-30}"
+        LAMBDA_MEMORY_MB="${LAMBDA_MEMORY_MB:-512}"
+
+        if aws lambda get-function \
+          --function-name "$FUNCTION_NAME" \
+          --region "$AWS_REGION" >/dev/null 2>&1; then
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --image-uri "$IMAGE_URI" \
+            --region "$AWS_REGION" >/dev/null
+          aws lambda wait function-updated \
+            --function-name "$FUNCTION_NAME" \
+            --region "$AWS_REGION"
+          aws lambda update-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --timeout "$LAMBDA_TIMEOUT_SECONDS" \
+            --memory-size "$LAMBDA_MEMORY_MB" \
+            --environment "Variables={PORT=8080}" \
+            --region "$AWS_REGION" >/dev/null
+          aws lambda wait function-updated \
+            --function-name "$FUNCTION_NAME" \
+            --region "$AWS_REGION"
+        else
+          aws lambda create-function \
+            --function-name "$FUNCTION_NAME" \
+            --package-type Image \
+            --code ImageUri="$IMAGE_URI" \
+            --role "$LAMBDA_EXECUTION_ROLE_ARN" \
+            --timeout "$LAMBDA_TIMEOUT_SECONDS" \
+            --memory-size "$LAMBDA_MEMORY_MB" \
+            --environment "Variables={PORT=8080}" \
+            --tags "Project=DartCloudFunctions,Environment=${DCF_ENVIRONMENT:-aws-e2e-qa},ManagedBy=CodeBuild" \
+            --region "$AWS_REGION" >/dev/null
+          aws lambda wait function-active \
+            --function-name "$FUNCTION_NAME" \
+            --region "$AWS_REGION"
+        fi
+
+        if ! aws lambda get-function-url-config \
+          --function-name "$FUNCTION_NAME" \
+          --region "$AWS_REGION" >/dev/null 2>&1; then
+          aws lambda create-function-url-config \
+            --function-name "$FUNCTION_NAME" \
+            --auth-type NONE \
+            --region "$AWS_REGION" >/dev/null
+        fi
+
+        aws lambda add-permission \
+          --function-name "$FUNCTION_NAME" \
+          --statement-id FunctionURLAllowPublicAccess \
+          --action lambda:InvokeFunctionUrl \
+          --principal "*" \
+          --function-url-auth-type NONE \
+          --region "$AWS_REGION" >/dev/null 2>&1 || true
+
+        aws lambda add-permission \
+          --function-name "$FUNCTION_NAME" \
+          --statement-id FunctionURLAllowPublicInvoke \
+          --action lambda:InvokeFunction \
+          --principal "*" \
+          --invoked-via-function-url \
+          --region "$AWS_REGION" >/dev/null 2>&1 || true
+
+        aws lambda get-function-url-config \
+          --function-name "$FUNCTION_NAME" \
+          --region "$AWS_REGION" \
+          --query FunctionUrl \
+          --output text
