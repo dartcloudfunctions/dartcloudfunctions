@@ -9,7 +9,6 @@ import 'package:dartcloudfunctions_api/modules/deploy/deploy_api.dart';
 import 'package:dartcloudfunctions_api/route/admin_auth_route.dart';
 import 'package:dartcloudfunctions_api/route/admin_routes.dart';
 import 'package:dartcloudfunctions_api/route/auth_routes.dart';
-import 'package:dartcloudfunctions_api/route/billing_routes.dart';
 import 'package:dartcloudfunctions_api/route/enterprise_routes.dart';
 import 'package:dartcloudfunctions_api/route/export_router.dart';
 import 'package:dartcloudfunctions_api/route/function_routes.dart';
@@ -69,12 +68,29 @@ class AdminApiRoutes {
   }
 }
 
+typedef BillingHandlers = ({Handler api, Handler webhooks});
+typedef LoadBilling =
+    Future<BillingHandlers> Function(PostgresPool, AppConfiguration);
+
+void mountBillingRoutes(Router router, BillingHandlers? billing) {
+  Response unavailable(Request request) => Response(
+    503,
+    body: '{"error":"BILLING_INTEGRATION_UNAVAILABLE"}',
+    headers: {'content-type': 'application/json', 'cache-control': 'no-store'},
+  );
+  router.mount('/api/v1/billing', billing?.api ?? unavailable);
+  router.mount('/webhooks', billing?.webhooks ?? unavailable);
+  router.mount('/v1/webhooks', billing?.webhooks ?? unavailable);
+}
+
 /// User-specific routes for api.dartcloudfunction.com
 class UserApiRoutes {
   final PostgresPool dbPool;
   final AppConfiguration config;
 
-  UserApiRoutes(this.dbPool, this.config);
+  final LoadBilling? loadBilling;
+
+  UserApiRoutes(this.dbPool, this.config, {this.loadBilling});
 
   Future<Router> get router async {
     final router = Router();
@@ -165,12 +181,7 @@ class UserApiRoutes {
     final pricingRoutes = PricingRoutes.create(dbPool);
     router.mount('/api/v1/pricing-tiers', pricingRoutes.router);
 
-    final billingRoutes = await BillingRoutes.create(dbPool, config);
-    router.mount('/api/v1/billing', billingRoutes.router);
-    // Keep the legacy webhook path alive alongside the versioned path so
-    // Stripe dashboard configs that still point at /webhooks/stripe do not 404.
-    router.mount('/webhooks', billingRoutes.webhookRouter);
-    router.mount('/v1/webhooks', billingRoutes.webhookRouter);
+    mountBillingRoutes(router, await loadBilling?.call(dbPool, config));
 
     // Integrations
     final integrationRoutes = await IntegrationRoutes.create(dbPool, config);

@@ -1,8 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:dart_secret_manager/dart_secret_manager.dart';
+import 'package:googleapis/secretmanager/v1.dart';
 import 'package:googleapis_auth/auth_io.dart';
-import 'package:platform_database_runtime/platform_database_runtime.dart';
 
 class AppConfiguration {
   final String dbProxyHost;
@@ -41,7 +41,7 @@ class AppConfiguration {
   final String? workloadIdentityServiceAccountEmailOverride;
 
   static AppConfiguration? _instance;
-  static SecretManagerClient? _secretManager;
+  static SecretManagerApi? _secretManager;
   static AuthClient? _authClient;
 
   AppConfiguration._({
@@ -249,15 +249,19 @@ class AppConfiguration {
     );
   }
 
-  static Future<AppConfiguration> fromEnvironment() async {
+  static Future<AppConfiguration> fromEnvironment({
+    bool billingEnabled = false,
+  }) async {
     if (_instance != null) {
       return _instance!;
     }
 
     if (_secretManager == null) {
       try {
-        _authClient = await SecretManagerAuth.applicationDefault();
-        _secretManager = SecretManagerClient(_authClient!);
+        _authClient = await clientViaApplicationDefaultCredentials(
+          scopes: [SecretManagerApi.cloudPlatformScope],
+        );
+        _secretManager = SecretManagerApi(_authClient!);
         print('Secret Manager initialized');
       } catch (e) {
         final env = Platform.environment;
@@ -285,6 +289,9 @@ class AppConfiguration {
         'development';
 
     try {
+      Future<String> billingValue(String name) => billingEnabled
+          ? _getConfigValue(name, bootstrapProjectId)
+          : Future.value('');
       final values = await Future.wait([
         _getConfigValue('DB_PROXY_HOST', bootstrapProjectId),
         _getConfigValue(
@@ -300,12 +307,12 @@ class AppConfiguration {
         ),
         _getConfigValue('FIREBASE_WEB_API_KEY', bootstrapProjectId),
         _getConfigValue('PROJECT_ID', bootstrapProjectId),
-        _getConfigValue('STRIPE_SECRET_KEY', bootstrapProjectId),
-        _getConfigValue('STRIPE_PUBLISHABLE_KEY', bootstrapProjectId),
-        _getConfigValue('STRIPE_WEBHOOK_SECRET', bootstrapProjectId),
-        _getConfigValue('STRIPE_PRICE_STANDARD_ANNUAL', bootstrapProjectId),
-        _getConfigValue('STRIPE_PRICE_ENHANCED_ANNUAL', bootstrapProjectId),
-        _getConfigValue('STRIPE_PRICE_ENTERPRISE_ANNUAL', bootstrapProjectId),
+        billingValue('STRIPE_SECRET_KEY'),
+        billingValue('STRIPE_PUBLISHABLE_KEY'),
+        billingValue('STRIPE_WEBHOOK_SECRET'),
+        billingValue('STRIPE_PRICE_STANDARD_ANNUAL'),
+        billingValue('STRIPE_PRICE_ENHANCED_ANNUAL'),
+        billingValue('STRIPE_PRICE_ENTERPRISE_ANNUAL'),
         _getConfigValue('OAUTH2_JWT_SECRET', bootstrapProjectId),
         _getConfigValue(
           'INTELLITOGGLE_API_URL',
@@ -445,10 +452,11 @@ class AppConfiguration {
     String projectId,
   ) async {
     try {
-      return await _secretManager!.getSecretString(
-        projectId: projectId,
-        secretId: secretId,
+      final version = await _secretManager!.projects.secrets.versions.access(
+        'projects/$projectId/secrets/$secretId/versions/latest',
       );
+      final encoded = version.payload?.data;
+      return encoded == null ? null : utf8.decode(base64Decode(encoded));
     } catch (e) {
       print('Error fetching $secretId: $e');
       return null;
@@ -530,21 +538,26 @@ bool _isUsableValue(String? value, {bool allowEmpty = false}) {
 }
 
 bool _isProductionEnvironment(String environment) {
-  return PlatformDatabaseRuntimePolicy.isProductionEnvironment(environment);
+  final normalized = environment.trim().toLowerCase();
+  return normalized == 'production' || normalized == 'prod';
 }
 
 int _defaultDbPoolMaxConnections(String environment) {
-  return PlatformDatabaseRuntimePolicy.defaultConnectionsPerDatabase(
-    environment,
-  );
+  return _isProductionEnvironment(environment) ? 3 : 1;
 }
 
 int _getPositiveIntFromEnvironment(String key, {required int defaultValue}) {
-  return PlatformDatabaseRuntimePolicy.parsePositiveInt(
-    Platform.environment,
-    key,
-    defaultValue: defaultValue,
-  );
+  final rawValue = Platform.environment[key]?.trim();
+  if (!_isUsableValue(rawValue)) {
+    return defaultValue;
+  }
+
+  final value = int.tryParse(rawValue!);
+  if (value == null || value < 1) {
+    throw StateError('$key must be a positive integer.');
+  }
+
+  return value;
 }
 
 Duration _getPositiveDurationFromEnvironment(

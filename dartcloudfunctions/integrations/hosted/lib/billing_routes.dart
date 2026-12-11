@@ -1,6 +1,6 @@
 import 'package:ds_shelf/ds_shelf.dart';
-import 'package:dartcloudfunctions_api/modules/billing/billing_controller.dart';
-import 'package:dartcloudfunctions_api/modules/billing/billing_service.dart';
+import 'package:dcf_hosted_integrations/billing_controller.dart';
+import 'package:dcf_hosted_integrations/billing_service.dart';
 import 'package:dartcloudfunctions_api/modules/billing/subscription_lifecycle_service.dart';
 import 'package:dartcloudfunctions_api/middleware/tenant_middleware.dart';
 import 'package:dartcloudfunctions_infra/persistence/function_create_repository_impl.dart';

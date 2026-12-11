@@ -46,17 +46,7 @@ COPY functions/ ./functions/
 #COPY ./firebase-dart-admin-auth-sdk/ ./firebase-dart-admin-auth-sdk/
 
 
-# Install OnePub and fetch all deps
-RUN dart pub global activate onepub 7.0.0
-
-# Authentication is available only to this dependency-fetch instruction.
-# OnePub and Dart token stores are temporary mounts, never image layers.
-RUN --mount=type=secret,id=onepub_token,required=true \
-    --mount=type=tmpfs,target=/root/.onepub \
-    --mount=type=tmpfs,target=/root/.config \
-    export ONEPUB_TOKEN="$(cat /run/secrets/onepub_token)" && \
-    onepub import > /dev/null && \
-    dart pub get
+RUN dart pub get
 
 # Re-copy everything and lock deps for offline
 COPY . .

@@ -1,4 +1,6 @@
-import 'package:dart_stripe_module/dart_stripe_module.dart';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:dartcloudfunctions_api/config/app_config.dart';
 import 'package:dartcloudfunctions_core/entities/tenant.dart';
 import 'package:dartcloudfunctions_core/repository.dart';
@@ -48,20 +50,32 @@ class SubscriptionSnapshotReconciler {
     AppConfiguration config,
     TenantRepository tenantRepository,
   ) {
-    final stripeConfig = StripeConfig(
-      secretKey: config.stripeSecretKey,
-      publishableKey: config.stripePublishableKey,
-      webhookSecret: config.stripeWebhookSecret,
-    );
-    final billingService = InternalSaasBillingService.fromConfig(stripeConfig);
-
     return SubscriptionSnapshotReconciler(
       tenantRepository: tenantRepository,
-      stripeGet: (path, {queryParams}) {
-        return billingService.stripeApiService.get(
-          path,
-          queryParams: queryParams,
-        );
+      stripeGet: (path, {queryParams}) async {
+        if (config.stripeSecretKey.isEmpty) {
+          throw StateError('Stripe subscription reconciliation is unavailable');
+        }
+        final uri = Uri.https('api.stripe.com', '/v1/$path', {
+          for (final entry in (queryParams ?? {}).entries)
+            entry.key: entry.value.toString(),
+        });
+        final response = await http
+            .get(
+              uri,
+              headers: {
+                'Authorization': 'Bearer ${config.stripeSecretKey}',
+                'Stripe-Version': '2025-05-28.basil',
+              },
+            )
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode != 200) {
+          throw StateError(
+            'Stripe subscription lookup returned HTTP ${response.statusCode}',
+          );
+        }
+        return jsonDecode(utf8.decode(response.bodyBytes))
+            as Map<String, dynamic>;
       },
       standardPriceId: config.stripePriceStandardAnnual,
       enhancedPriceId: config.stripePriceEnhancedAnnual,
@@ -250,8 +264,8 @@ class SubscriptionSnapshotReconciler {
 
     final metadata = _extractMetadata(source);
     return _firstNonEmpty([
-      metadata[CheckoutContext.planIdKey],
-      metadata[CheckoutContext.legacyPlanKey],
+      metadata['plan_id'],
+      metadata['plan'],
     ]);
   }
 
@@ -261,8 +275,8 @@ class SubscriptionSnapshotReconciler {
     }
 
     final metadata = _extractMetadata(source);
-    if (_hasText(metadata[CheckoutContext.billingCycleKey])) {
-      return metadata[CheckoutContext.billingCycleKey];
+    if (_hasText(metadata['billing_cycle'])) {
+      return metadata['billing_cycle'];
     }
 
     switch ((_recurringIntervalFromStripeObject(source) ?? '').toLowerCase()) {

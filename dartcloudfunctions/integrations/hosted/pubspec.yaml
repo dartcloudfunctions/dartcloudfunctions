@@ -1,0 +1,27 @@
+name: dcf_hosted_integrations
+description: Optional DartCloudFunctions checkout, webhooks and metered Suite operations.
+publish_to: none
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  dartcloudfunctions_api:
+    path: ../../backend/api
+  dartcloudfunctions_core:
+    path: ../../backend/core
+  dartcloudfunctions_infra:
+    path: ../../backend/infrastructure
+  dart_stripe_module:
+    path: ../../../../platform-billing/dart-stripe-module
+  platform_billing_core:
+    path: ../../../../platform-billing/platform_billing_core
+  platform_suite_runtime:
+    path: ../../../../platform-billing/platform_suite_runtime
+  ds_shelf: ^0.0.1
+  ds_standard_features: ^0.1.7
+  postgres: ^3.7.0
+  shelf: ^1.4.2
+
+dev_dependencies:
+  http: ^1.2.0
+  test: ^1.21.0
