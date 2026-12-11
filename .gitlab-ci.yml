@@ -15,7 +15,7 @@ public_backend:
     DCF_SUITE_TEST_PG_PASSWORD: local-integration-test
     PUB_HOSTED_URL: https://pub.dev
   script:
-    - cd dartcloudfunctions/backend/api
+    - cd dartcloudfunctions/backend
     - dart pub get
-    - dart compile kernel bin/server.dart -o /tmp/dcf-public.dill
-    - dart test --reporter=expanded
+    - dart compile kernel api/bin/server.dart -o /tmp/dcf-public.dill
+    - dart test api/test --reporter=expanded
