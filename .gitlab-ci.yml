@@ -1,0 +1,21 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "public"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "public"'
+
+public_backend:
+  image: dart:3.13.5@sha256:7efb22ee3003e3aaa7af34840bfacb2fc1b06e1ac1295237dfcca1552816588e
+  services:
+    - name: postgres:17-alpine
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: local-integration-test
+    DCF_SUITE_TEST_PG_HOST: postgres
+    DCF_SUITE_TEST_PG_PORT: "5432"
+    DCF_SUITE_TEST_PG_PASSWORD: local-integration-test
+    PUB_HOSTED_URL: https://pub.dev
+  script:
+    - cd dartcloudfunctions/backend/api
+    - dart pub get
+    - dart compile kernel bin/server.dart -o /tmp/dcf-public.dill
+    - dart test --reporter=expanded
