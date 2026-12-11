@@ -13,11 +13,6 @@ dependencies:
   
   postgres: ^3.5.4
   jwt_generator: ^0.0.9
-  dart_stripe_module:
-    hosted:
-      name: dart_stripe_module
-      url: https://onepub.dev/api/anfaavuhno
-    version: ^0.0.12
   dartcloudfunctions_api:
     path: ../api
   dartcloudfunctions_core:

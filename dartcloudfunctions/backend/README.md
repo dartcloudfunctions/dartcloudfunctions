@@ -1,3 +1,7 @@
+## Choose a backend build
+
+For the public backend, run `dart pub get` in this directory and compile `api/bin/server.dart`. Dependencies resolve from pub.dev. Local development uses the local runner. The public build serves pricing and the project API. Stripe checkout, Stripe webhooks and metered Suite operations require the [optional hosted integrations](../integrations/hosted/README.md). Without them those routes return HTTP 503. A public deployment can use its own Google Cloud configuration for Secret Manager.
+
 # DartCloudFunctions Backend Deployment Runbook
 
 This document is the source of truth for the current deployment orchestration flow across frontend, backend runner, and GCP-hosted runtime.
@@ -2232,11 +2236,10 @@ From repo root:
 
 ```bash
 IMAGE="us-east1-docker.pkg.dev/<GCP_PROJECT>/<ARTIFACT_REPO>/dartcloudfunctions-backend:<TAG>"
-ONEPUB_TOKEN="$(gcloud secrets versions access latest --secret=<ONEPUB_TOKEN_SECRET>)"
 
 gcloud builds submit dartcloudfunctions/backend \
   --config=dartcloudfunctions/backend/cloudbuild.yaml \
-  --substitutions=_ONEPUB_TOKEN="$ONEPUB_TOKEN",_IMAGE="$IMAGE"
+  --substitutions=_IMAGE="$IMAGE"
 ```
 
 ### 2) Roll Out to GKE

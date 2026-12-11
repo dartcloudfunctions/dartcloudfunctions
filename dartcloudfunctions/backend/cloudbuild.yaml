@@ -2,17 +2,12 @@ steps:
   - name: "gcr.io/cloud-builders/docker"
     entrypoint: bash
     env: ["DOCKER_BUILDKIT=1"]
-    secretEnv: ["ONEPUB_TOKEN"]
     args:
       - -c
       - |
         set -eu
-        docker build --no-cache --secret id=onepub_token,env=ONEPUB_TOKEN -t "$_IMAGE" .
+        docker build --no-cache -t "$_IMAGE" .
 images:
   - "$_IMAGE"
-availableSecrets:
-  secretManager:
-    - versionName: "projects/aortem-prod/secrets/ONEPUB_CI_TOKEN/versions/latest"
-      env: "ONEPUB_TOKEN"
 substitutions:
   _IMAGE: ""

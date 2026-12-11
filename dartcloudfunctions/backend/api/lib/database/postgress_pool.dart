@@ -582,6 +582,9 @@ final class _ManagedConnection implements Connection {
   bool get isOpen => _slot.isOpen;
 
   @override
+  TransactionStatus get transactionStatus => _slot.connection.transactionStatus;
+
+  @override
   Future<void> get closed => _slot.connection.closed;
 
   @override

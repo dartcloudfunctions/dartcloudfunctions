@@ -1,104 +1,8 @@
-import 'package:platform_entitlements_core/platform_entitlements_core.dart';
-
 class DcfEntitlementService {
   static const String productKey = 'dartcloudfunctions';
   static const String providerAllowlistKey = 'features.providers.allowed';
   static const String gcpGkeRuntimeKey = 'features.gcp.runtime_targets.gke';
   static const Set<String> supportedProviders = <String>{'gcp', 'aws', 'azure'};
-
-  static final PlatformEntitlementCatalog _catalog = PlatformEntitlementCatalog(
-    products: const [
-      PlatformProductDefinition(
-        productKey: productKey,
-        displayName: 'DartCloudFunctions',
-        description: 'Dart serverless functions platform',
-      ),
-    ],
-    plans: const [
-      PlatformPlanDefinition(
-        planCode: 'sandbox',
-        displayName: 'DartCloudFunctions Sandbox',
-        priority: 10,
-        entitlements: [
-          PlatformProductEntitlementTemplate(
-            productKey: productKey,
-            apiAccessEnabled: true,
-            featureBundleKey: 'sandbox',
-            billingMode: PlatformBillingMode.zeroRated,
-            metadata: {
-              'limits.global.max_projects': '1',
-              'limits.project.max_functions': '1',
-              'limits.project.max_default_functions': '1',
-              'features.compute.can_deploy': 'false',
-              gcpGkeRuntimeKey: 'false',
-              providerAllowlistKey: '',
-            },
-          ),
-        ],
-      ),
-      PlatformPlanDefinition(
-        planCode: 'standard',
-        displayName: 'DartCloudFunctions Standard',
-        priority: 100,
-        entitlements: [
-          PlatformProductEntitlementTemplate(
-            productKey: productKey,
-            apiAccessEnabled: true,
-            featureBundleKey: 'standard',
-            metadata: {
-              'limits.global.max_projects': '-1',
-              'limits.project.max_functions': '-1',
-              'limits.project.max_default_functions': '1',
-              'features.compute.can_deploy': 'true',
-              gcpGkeRuntimeKey: 'false',
-              providerAllowlistKey: 'gcp',
-            },
-          ),
-        ],
-      ),
-      PlatformPlanDefinition(
-        planCode: 'enhanced',
-        displayName: 'DartCloudFunctions Enhanced',
-        priority: 200,
-        entitlements: [
-          PlatformProductEntitlementTemplate(
-            productKey: productKey,
-            apiAccessEnabled: true,
-            featureBundleKey: 'enhanced',
-            metadata: {
-              'limits.global.max_projects': '-1',
-              'limits.project.max_functions': '-1',
-              'limits.project.max_default_functions': '1',
-              'features.compute.can_deploy': 'true',
-              gcpGkeRuntimeKey: 'false',
-              providerAllowlistKey: 'gcp,aws,azure',
-            },
-          ),
-        ],
-      ),
-      PlatformPlanDefinition(
-        planCode: 'enterprise',
-        displayName: 'DartCloudFunctions Enterprise',
-        priority: 300,
-        entitlements: [
-          PlatformProductEntitlementTemplate(
-            productKey: productKey,
-            apiAccessEnabled: true,
-            featureBundleKey: 'enterprise',
-            seatLimit: 250,
-            metadata: {
-              'limits.global.max_projects': '-1',
-              'limits.project.max_functions': '-1',
-              'limits.project.max_default_functions': '1',
-              'features.compute.can_deploy': 'true',
-              gcpGkeRuntimeKey: 'true',
-              providerAllowlistKey: 'gcp,aws,azure',
-            },
-          ),
-        ],
-      ),
-    ],
-  );
 
   static DcfPlanEntitlement resolve({
     required String tenantId,
@@ -109,23 +13,27 @@ class DcfEntitlementService {
       return DcfPlanEntitlement.none(tenantId: tenantId);
     }
 
-    final contract = _catalog.projectContract(
-      tenantId: tenantId,
-      activePlanCodes: [normalizedPlan],
-    );
-    final entitlement = contract.entitlementForProduct(productKey);
-    if (entitlement == null || !entitlement.enabled) {
-      return DcfPlanEntitlement.none(tenantId: tenantId);
-    }
-
+    final sandbox = normalizedPlan == 'sandbox';
+    final providers = switch (normalizedPlan) {
+      'standard' => 'gcp',
+      'enhanced' || 'enterprise' => 'gcp,aws,azure',
+      _ => '',
+    };
     return DcfPlanEntitlement(
       tenantId: tenantId,
       planType: normalizedPlan,
-      productKey: entitlement.productKey,
-      enabled: entitlement.enabled,
-      apiAccessEnabled: entitlement.apiAccessEnabled,
-      featureBundleKey: entitlement.featureBundleKey,
-      metadata: entitlement.metadata,
+      productKey: productKey,
+      enabled: true,
+      apiAccessEnabled: true,
+      featureBundleKey: normalizedPlan,
+      metadata: Map.unmodifiable({
+        'limits.global.max_projects': sandbox ? '1' : '-1',
+        'limits.project.max_functions': sandbox ? '1' : '-1',
+        'limits.project.max_default_functions': '1',
+        'features.compute.can_deploy': (!sandbox).toString(),
+        gcpGkeRuntimeKey: (normalizedPlan == 'enterprise').toString(),
+        providerAllowlistKey: providers,
+      }),
     );
   }
 

@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import '../lib/modules/billing/referral_policy.dart';
+import 'package:dcf_hosted_integrations/referral_policy.dart';
 
 void main() {
   const id = 'f6e56464-9e88-4aaf-a737-07096b0eb65c';

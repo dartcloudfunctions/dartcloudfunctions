@@ -4,9 +4,9 @@ import 'package:dartcloudfunctions_core/entities/function.dart';
 import 'package:dartcloudfunctions_core/services/unique_id_generate_service.dart';
 import 'package:platform_suite_runtime/platform_suite_runtime.dart';
 import 'package:shelf/shelf.dart';
-import 'suite_access.dart';
-import 'suite_function_store.dart';
-import 'suite_session_handler.dart';
+import 'package:dartcloudfunctions_api/modules/suite/suite_access.dart';
+import 'package:dartcloudfunctions_api/modules/suite/suite_function_store.dart';
+import 'package:dartcloudfunctions_api/modules/suite/suite_session_handler.dart';
 
 /// Bounded native draft operations. Every request resolves current membership,
 /// obtains an allowance, and commits data and accounting in one transaction.

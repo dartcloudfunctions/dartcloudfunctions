@@ -1,10 +1,10 @@
 import 'dart:convert';
+import 'dart:io' show HttpStatus;
 
 import 'package:dartcloudfunctions_api/modules/auth/auth_service.dart';
 import 'package:dartcloudfunctions_api/modules/auth/password_reset_email_sender.dart';
 import 'package:dartcloudfunctions_core/value_objects/response_wrapper.dart';
 import 'package:ds_shelf/ds_shelf.dart';
-import 'package:platform_database_runtime/platform_database_runtime.dart';
 
 class AuthController {
   final AuthService _svc;
@@ -69,8 +69,7 @@ class AuthController {
         jsonEncode(
           successResponse(
             data: data,
-            message:
-                'Signup successful. Please refresh your token to get custom claims.',
+            message: 'Signup successful. Please refresh your token to get custom claims.',
           ),
         ),
         headers: {'Content-Type': 'application/json'},
@@ -180,9 +179,32 @@ class AuthController {
   Response _errorResponse(Object e) {
     print('Auth error: $e');
     return Response(
-      PlatformDatabaseErrorClassifier.authHttpStatusCode(e),
+      _authErrorStatus(e),
       body: jsonEncode({'error': e.toString()}),
       headers: {'Content-Type': 'application/json'},
     );
   }
+}
+
+int _authErrorStatus(Object error) {
+  final message = error.toString().toLowerCase();
+  if (RegExp(
+    r'connection[_ ]failed|failed to establish|remaining connection slots|too many connections|pg_use_reserved_connections|(?:sqlstate|severity\.fatal) 53300',
+  ).hasMatch(message)) {
+    return HttpStatus.serviceUnavailable;
+  }
+  if (RegExp(
+    r'id token is required|verified email address is required|canonical user email is missing|missing uid',
+  ).hasMatch(message)) {
+    return HttpStatus.badRequest;
+  }
+  if (RegExp(r'token-verification-failed|invalid token|expired')
+      .hasMatch(message)) {
+    return HttpStatus.unauthorized;
+  }
+  if (message.contains('account deactivated') ||
+      message.contains('access denied')) {
+    return HttpStatus.forbidden;
+  }
+  return HttpStatus.internalServerError;
 }

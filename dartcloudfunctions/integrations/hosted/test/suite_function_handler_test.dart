@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dartcloudfunctions_api/modules/suite/suite_access.dart';
-import 'package:dartcloudfunctions_api/modules/suite/suite_function_handler.dart';
+import 'package:dcf_hosted_integrations/suite_function_handler.dart';
 import 'package:dartcloudfunctions_api/modules/suite/suite_session_handler.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -100,13 +100,14 @@ void main() {
         provider text,hosting_model text,endpoint text,created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now());
       ''', queryMode: QueryMode.simple);
     await db.execute(
-      await File('infrastructure/sql/20260929_suite_resource_journal.sql')
-          .readAsString(),
+      await File(
+        '../../backend/infrastructure/sql/20260929_suite_resource_journal.sql',
+      ).readAsString(),
       queryMode: QueryMode.simple,
     );
     await db.execute(
       (await File(
-        'infrastructure/sql/20260930_suite_journal_pruning.sql',
+        '../../backend/infrastructure/sql/20260930_suite_journal_pruning.sql',
       ).readAsString()).replaceAll('public.', '$schema.'),
       queryMode: QueryMode.simple,
     );
@@ -247,8 +248,9 @@ void main() {
       'last_change_by',
     ]) {
       expect(
-        (await handler(request('POST', body: {'name': 'No', field: 'forged'})))
-            .statusCode,
+        (await handler(
+          request('POST', body: {'name': 'No', field: 'forged'}),
+        )).statusCode,
         400,
       );
     }
@@ -296,9 +298,9 @@ void main() {
         );
       }
       expect(
-        (await db.execute("SELECT name FROM functions WHERE id='foreign'"))
-            .single
-            .single,
+        (await db.execute(
+          "SELECT name FROM functions WHERE id='foreign'",
+        )).single.single,
         'Secret',
       );
     },
@@ -311,9 +313,9 @@ void main() {
     );
     expect(await count('functions'), 0);
     expect(
-      (await db.execute('SELECT status FROM aortem_suite_resource_attempts'))
-          .single
-          .single,
+      (await db.execute(
+        'SELECT status FROM aortem_suite_resource_attempts',
+      )).single.single,
       'denied',
     );
   });
@@ -341,9 +343,9 @@ void main() {
       expect(response.statusCode, 201);
       expect(await count('functions'), 1);
       expect(
-        (await db.execute('SELECT status FROM aortem_suite_resource_attempts'))
-            .single
-            .single,
+        (await db.execute(
+          'SELECT status FROM aortem_suite_resource_attempts',
+        )).single.single,
         'committed',
       );
       failCompletion = false;
@@ -370,8 +372,9 @@ void main() {
       parameters: {'id': id, 'project': 'suite-$app'},
     );
     expect(
-      (await handler(request('PUT', suffix: '/$id', body: {'name': 'No'})))
-          .statusCode,
+      (await handler(
+        request('PUT', suffix: '/$id', body: {'name': 'No'}),
+      )).statusCode,
       409,
     );
     expect((await handler(request('DELETE', suffix: '/$id'))).statusCode, 409);
@@ -380,14 +383,17 @@ void main() {
       'Protected',
     );
   });
-  test('one in-flight operation preserves connection capacity and releases on completion', () async {
-    pauseResolve = Completer<void>();
-    final first = handler(request('GET'));
-    expect((await handler(request('GET'))).statusCode, 429);
-    pauseResolve!.complete();
-    expect((await first).statusCode, 200);
-    expect((await handler(request('GET'))).statusCode, 200);
-  });
+  test(
+    'one in-flight operation preserves connection capacity and releases on completion',
+    () async {
+      pauseResolve = Completer<void>();
+      final first = handler(request('GET'));
+      expect((await handler(request('GET'))).statusCode, 429);
+      pauseResolve!.complete();
+      expect((await first).statusCode, 200);
+      expect((await handler(request('GET'))).statusCode, 200);
+    },
+  );
   test('disabled exact routes never fall into legacy authentication', () async {
     final boundary = suiteCustomerBoundary(
       session: (_) => Response.ok('session'),
@@ -413,8 +419,9 @@ void main() {
         400,
       );
       expect(
-        (await handler(request('GET', suffix: '?projectId=foreign')))
-            .statusCode,
+        (await handler(
+          request('GET', suffix: '?projectId=foreign'),
+        )).statusCode,
         403,
       );
       expect(admissions, isEmpty);
