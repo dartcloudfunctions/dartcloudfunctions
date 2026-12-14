@@ -2,10 +2,10 @@ import { getApps, initializeApp } from 'firebase/app'
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import { parseSuiteWorkspace, suiteUuid, type SuiteWorkspace } from '~/utils/suiteWorkspace'
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig().public
   const apiBase = String(config.apiBaseUrl).replace(/\/$/, '')
-  const configured = String(config.suiteEnabled) === 'true' && /^https:\/\/[^/]+/.test(apiBase) && [config.suiteFirebaseApiKey,
+  const configured = !nuxtApp?.$firebaseLocal && String(config.suiteEnabled) === 'true' && /^https:\/\/[^/]+/.test(apiBase) && [config.suiteFirebaseApiKey,
     config.suiteFirebaseAuthDomain, config.suiteFirebaseProjectId, config.suiteFirebaseAppId].every(Boolean)
   const app = configured ? getApps().find(a => a.name === 'aortem-suite') ?? initializeApp({
     apiKey: config.suiteFirebaseApiKey, authDomain: config.suiteFirebaseAuthDomain,

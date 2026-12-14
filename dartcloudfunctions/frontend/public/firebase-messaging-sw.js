@@ -1,19 +1,14 @@
 /* eslint-disable no-undef */
 
+// Reject stale registrations on local, preview and unrelated hosts before loading any SDK.
+if (self.location.origin !== 'https://app.dartcloudfunctions.com') {
+  throw new Error('Push is disabled on this origin.')
+}
+
 importScripts('https://www.gstatic.com/firebasejs/12.2.1/firebase-app-compat.js')
 importScripts('https://www.gstatic.com/firebasejs/12.2.1/firebase-messaging-compat.js')
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyBlazMx7qCUyo1Tle7o5b7zn-GWXYSZ3io',
-  authDomain: 'dartcloudfunctions-prod.firebaseapp.com',
-  projectId: 'dartcloudfunctions-prod',
-  storageBucket: 'dartcloudfunctions-prod.firebasestorage.app',
-  messagingSenderId: '89272998512',
-  appId: '1:89272998512:web:b35918adc07df388b072b5',
-  measurementId: 'G-XVGFB42MQ8',
-}
-
-firebase.initializeApp(firebaseConfig)
+importScripts('/firebase-messaging-config.js')
 
 const messaging = firebase.messaging()
 
