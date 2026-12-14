@@ -1,6 +1,6 @@
 import { defineNuxtPlugin, useRuntimeConfig } from 'nuxt/app'
 import { toast } from 'vue3-toastify'
-import { getApps } from 'firebase/app'
+import { productionOrigin, productionProject } from '../utils/firebaseTarget.mjs'
 import { getAuth, onAuthStateChanged } from 'firebase/auth'
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging'
 
@@ -38,11 +38,20 @@ function waitForFirebaseUser(auth, timeoutMs = 5000) {
 
 export default defineNuxtPlugin(async (nuxtApp) => {
   const runtimeConfig = useRuntimeConfig()
-  const backendUrl = useApiBaseUrl()
-  const firebaseApp = nuxtApp.$firebaseApp || getApps()[0]
+  const firebaseApp = nuxtApp.$firebaseApp
 
-  if (!firebaseApp) {
-    globalThis.console.warn('Firebase app is not initialized; FCM is disabled.')
+  if (nuxtApp.$firebaseLocal || window.location.origin !== productionOrigin ||
+    firebaseApp?.options?.projectId !== productionProject || !firebaseApp.options.messagingSenderId) {
+    // A worker from an older local build can survive a page reload.
+    if (navigator.serviceWorker?.getRegistrations && window.location.origin !== productionOrigin) {
+      const registrations = await navigator.serviceWorker.getRegistrations().catch(() => [])
+      for (const reg of registrations) {
+        const worker = reg.active || reg.waiting || reg.installing
+        if (worker?.scriptURL === window.location.origin + '/firebase-messaging-sw.js') {
+          await reg.unregister().catch(() => false)
+        }
+      }
+    }
     return {
       provide: {
         fcm: {
@@ -54,6 +63,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     }
   }
 
+  const backendUrl = useApiBaseUrl()
   const supported = await isSupported().catch(() => false)
   const auth = getAuth(firebaseApp)
   const messaging = supported ? getMessaging(firebaseApp) : null

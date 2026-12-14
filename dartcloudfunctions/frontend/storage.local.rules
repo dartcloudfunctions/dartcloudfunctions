@@ -1,0 +1,9 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/{file} {
+      allow read, write: if bucket == 'demo-dartcloudfunctions.appspot.com'
+        && request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

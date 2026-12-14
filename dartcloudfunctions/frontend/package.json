@@ -4,6 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "nuxt build",
+    "firebase:local": "firebase emulators:start --project demo-dartcloudfunctions --config firebase.local.json --only auth,storage",
+    "test:firebase": "node --test test/firebase-local.test.mjs",
+    "test:emulators": "firebase emulators:exec --project demo-dartcloudfunctions --config firebase.local.json --only auth,storage \"node scripts/check-firebase-local.mjs\"",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
@@ -11,8 +14,8 @@
     "cypress:open": "cypress open",
     "cypress:run": "cypress run",
     "test:referrals": "node --test test/referral-integrity.test.mjs",
-    "prebuild": "npm run test:referrals",
-    "pregenerate": "npm run test:referrals"
+    "prebuild": "npm run test:referrals && npm run test:firebase",
+    "pregenerate": "npm run test:referrals && npm run test:firebase"
   },
   "engines": {
     "node": ">=24.0.0 <25"

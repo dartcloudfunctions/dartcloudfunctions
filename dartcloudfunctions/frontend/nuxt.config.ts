@@ -58,6 +58,7 @@ export default defineNuxtConfig({
         'vue3-toastify/dist/index.css'
   ],
   nitro: {
+    prerender: { routes: ['/firebase-messaging-config.js'] },
     preset: 'static',     // tells Nuxt to output a static site for Firebase hosting
   },
 })
