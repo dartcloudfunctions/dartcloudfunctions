@@ -249,14 +249,34 @@ class AppConfiguration {
     );
   }
 
+  static bool get _isLocalMode =>
+      Platform.environment['DCF_LOCAL_MODE']?.trim().toLowerCase() == 'true';
+
+  static void _assertLocalModeIsSafe() {
+    final env = Platform.environment;
+    final looksDeployed =
+        _isProductionEnvironment(env['ENVIRONMENT'] ?? '') ||
+        _isProductionEnvironment(env['DCF_ENVIRONMENT'] ?? '') ||
+        env.containsKey('KUBERNETES_SERVICE_HOST');
+    if (looksDeployed) {
+      throw StateError(
+        'DCF_LOCAL_MODE must not be enabled in a deployed environment.',
+      );
+    }
+  }
+
   static Future<AppConfiguration> fromEnvironment({
     bool billingEnabled = false,
   }) async {
     if (_instance != null) {
       return _instance!;
     }
-
-    if (_secretManager == null) {
+    final localMode = _isLocalMode;
+    if (localMode) {
+      _assertLocalModeIsSafe();
+      print('Local mode: skipping Secret Manager');
+    }
+    if (!localMode && _secretManager == null) {
       try {
         _authClient = await clientViaApplicationDefaultCredentials(
           scopes: [SecretManagerApi.cloudPlatformScope],
@@ -451,8 +471,13 @@ class AppConfiguration {
     String secretId,
     String projectId,
   ) async {
+    final manager = _secretManager;
+    if (manager == null) {
+      return null;
+    }
     try {
-      final version = await _secretManager!.projects.secrets.versions.access(
+      final version = await manager.projects.secrets.versions.access(
+        //the client should run through a clear " FAILED TO RESOLVE CONFIG VALUE FOR NAME" error
         'projects/$projectId/secrets/$secretId/versions/latest',
       );
       final encoded = version.payload?.data;
